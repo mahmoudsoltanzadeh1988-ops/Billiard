@@ -5,160 +5,70 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>امتیاز بیلیارد</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:#0f3d2e;color:#fff;font-family:Tahoma,system-ui,sans-serif;display:flex;justify-content:center}
 main{width:100%;max-width:420px;padding:12px;display:flex;flex-direction:column;gap:10px}
-.players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.p{background:#17533f;border-radius:16px;padding:10px;text-align:center}
-input{width:100%;background:none;border:0;border-bottom:1px solid #fff6;color:#fff;font:inherit;font-size:18px;text-align:center}
-.s{font-size:56px;font-weight:bold;margin:4px 0;direction:ltr}
 button{font:inherit;border:0;border-radius:12px;padding:10px;background:#ffffff26;color:#fff;touch-action:manipulation}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .count{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .count .sel{background:#fff;color:#0f3d2e;font-weight:bold}
-.teach{width:100%;margin-top:6px;font-size:13px}
-#mic{background:#f2c14e;color:#222;font-size:18px;font-weight:bold;padding:16px}
-#mic.on{background:#e0533d;color:#fff}
-#msg{text-align:center;min-height:44px;line-height:22px;font-weight:bold}
-#heard,small{opacity:.75;text-align:center;font-size:13px;line-height:20px;min-height:20px}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.p{background:#17533f;border-radius:16px;padding:10px;text-align:center;cursor:pointer}
+input{width:100%;background:none;border:0;border-bottom:1px solid #fff6;color:#fff;font:inherit;font-size:18px;text-align:center}
+.s{font-size:64px;font-weight:bold;margin:12px 0;direction:ltr}
+.hint{font-size:13px;opacity:.7}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#msg{text-align:center;min-height:22px}
+#pop{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:14px}
+#box{width:100%;max-width:340px;max-height:100%;overflow:auto;background:#fffaf2;color:#222;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;text-align:center}
+#pname{font-size:20px;font-weight:bold}
+#grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:6px}
+#grid button{font-size:20px;font-weight:bold;padding:9px;direction:ltr}
+.plus{background:#1f8a5b!important}.minus{background:#c0402f!important}
+#close{background:#ddd;color:#222}
 </style>
 </head>
 <body>
 <main>
   <div class="count" id="count"></div>
   <div class="players" id="players"></div>
-  <button id="lang"></button>
-  <button id="mic">🎤 شروع گوش دادن</button>
   <div id="msg"></div>
-  <div id="heard"></div>
   <div class="row"><button id="undo">برگرد</button><button id="reset">بازی جدید</button></div>
-  <small>«بشمار، علی پنج امتیاز»<br>«بشمار، مجتبی منفی هفت»<br>«بشمار، برگرد»</small>
 </main>
+<div id="pop"><div id="box"><div id="pname"></div><div id="grid"></div><button id="close">بستن</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
-let st={n:2,names:['علی','مجتبی','رضا','حسین'],alias:[[],[],[],[]],scores:[0,0,0,0],hist:[]};
+let st={n:2,names:['علی','مجتبی','رضا','حسین'],scores:[0,0,0,0],hist:[]};
 try{st=JSON.parse(localStorage.getItem('billiard2'))||st}catch(e){}
 const save=()=>{try{localStorage.setItem('billiard2',JSON.stringify(st))}catch(e){}};
 const fa=v=>v.toLocaleString('fa-IR');
-const say=t=>$('msg').textContent=t;
-const norm=t=>t.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c.,،!؟?]/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[-−](?=\d)/g,' منفی ').replace(/(\d+)/g,' $1 ').replace(/\s+/g,' ').trim();
-let teaching=-1;
-
+const signed=v=>(v>0?'+':'−')+fa(Math.abs(v));
+let cur=0;
 function render(){
   $('count').innerHTML='';
   [2,3,4].forEach(n=>{const b=document.createElement('button');b.textContent=fa(n)+' نفره';if(n===st.n)b.className='sel';b.onclick=()=>{st.n=n;save();render()};$('count').appendChild(b)});
   $('players').innerHTML='';
   for(let i=0;i<st.n;i++){
     const d=document.createElement('div');d.className='p';
-    d.innerHTML=`<input aria-label="اسم بازیکن"><div class="s">${fa(st.scores[i])}</div><div class="row"><button>+۱</button><button>−۱</button></div><button class="teach">🗣 یادگیری اسم (${fa(st.alias[i].length)})</button>`;
+    d.innerHTML=`<input aria-label="اسم بازیکن"><div class="s">${fa(st.scores[i])}</div><div class="hint">برای امتیاز بزن</div>`;
     const inp=d.querySelector('input');inp.value=st.names[i];
-    inp.oninput=()=>{st.names[i]=inp.value;st.alias[i]=[];save()};
-    const [a,b,t]=d.querySelectorAll('button');
-    a.onclick=()=>add(i,1);b.onclick=()=>add(i,-1);
-    t.onclick=()=>{teaching=i;say(`فقط اسم «${st.names[i]}» رو بگو`);if(!want)start()};
+    inp.oninput=()=>{st.names[i]=inp.value;save()};
+    inp.onclick=e=>e.stopPropagation();
+    d.onclick=()=>{cur=i;$('pname').textContent=st.names[i];$('pop').style.display='flex'};
     $('players').appendChild(d);
   }
 }
-function beep(f){try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}catch(e){}}
-function add(i,v){st.scores[i]+=v;st.hist.push([i,v]);save();render();say(`${st.names[i]}: ${v>0?'+':'−'}${fa(Math.abs(v))}`)}
-function undo(){const h=st.hist.pop();if(!h)return say('چیزی برای برگشت نیست');st.scores[h[0]]-=h[1];save();render();say('آخرین امتیاز برگشت')}
-
-const NUM={'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'چار':4,'پنج':5,'پنچ':5,'شش':6,'شیش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'پونزده':15,'شانزده':16,'شونزده':16,'هفده':17,'هجده':18,'هیجده':18,'نوزده':19,'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'شصت':60,'هفتاد':70,'هشتاد':80,'نود':90,'صد':100,one:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30};
-const LATIN={'علی':'ali','مجتبی':'mojtaba','رضا':'reza','حسین':'hossein'};
-function number(words){
-  let v=null;
-  for(let k=0;k<words.length;k++){
-    const x=words[k],n=/^\d+$/.test(x)?+x:NUM[x];
-    if(n!==undefined){v=(v!==null&&words[k-1]==='و')?v+n:n}
-  }
-  return v;
-}
-function dist(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
-function findPlayer(t){
-  const w=t.split(' ');let hits=[];
-  for(let i=0;i<st.n;i++){
-    for(const al of [st.names[i],LATIN[st.names[i]]||'',...st.alias[i]].map(norm).filter(Boolean)){
-      const len=al.split(' ').length;
-      for(let k=0;k+len<=w.length;k++){
-        const part=w.slice(k,k+len).join(' '),d=dist(part,al);
-        if(d===0||(d===1&&al.length>=4&&!(part in NUM)))hits.push({i,d,k,len});
-      }
-    }
-  }
-  if(!hits.length)return null;
-  const best=Math.min(...hits.map(h=>h.d));hits=hits.filter(h=>h.d===best);
-  return new Set(hits.map(h=>h.i)).size===1?hits[0]:null;
-}
-function command(raw){
-  const t=norm(raw);
-  if(/برگرد|اشتباه|پاک کن|\bundo\b/.test(t)){undo();return true}
-  const h=findPlayer(t);
-  if(h){
-    const w=t.split(' ');w.splice(h.k,h.len);
-    const v=number(w);
-    if(v!==null){add(h.i,w.some(x=>/^(منفی|منفیه|خطا|کم|minus|negative)$/.test(x))?-v:v);return true}
-  }
-  say(`نفهمیدم: «${raw}»`);return false;
-}
-const WAKE=/(^| )(بشمار|بشمر|به شمار|بشمارش|count)( |$)/;
-let armedUntil=0;
-function handle(raw){
-  const t=norm(raw);if(!t)return;
-  $('heard').textContent='شنیدم: '+raw;
-  if(teaching>=0){
-    const i=teaching;teaching=-1;
-    const taken=st.names.some((n,j)=>j!==i&&j<st.n&&[n,...st.alias[j]].map(norm).includes(t));
-    if(taken||t in NUM||WAKE.test(t)||t.split(' ').length>3){say('این یکی قابل ذخیره نیست، دوباره بزن');return}
-    if(!st.alias[i].includes(t))st.alias[i].push(t);
-    save();render();beep(900);say(`یاد گرفتم: ${st.names[i]} = «${t}»`);return;
-  }
-  const m=t.match(WAKE);
-  if(m){
-    const rest=t.slice(m.index+m[0].length).trim();
-    if(!rest){armedUntil=Date.now()+8000;beep(700);say('بگو…');return}
-    armedUntil=0;beep(command(rest)?1000:300);
-  }else if(Date.now()<armedUntil){
-    armedUntil=0;beep(command(t)?1000:300);
-  }
-}
-
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,want=false,timer=null,buf='',ac=null,lock=null;
-async function keepAwake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){$('heard').textContent='قفل نشدن صفحه پشتیبانی نشد؛ Auto-Lock رو خاموش کن'}}
-function flush(){clearTimeout(timer);const t=buf;buf='';if(t)handle(t)}
-function listen(){
-  if(!want||document.hidden)return;
-  const r=new SR();rec=r;r.lang=st.lang||'fa-IR';r.continuous=true;r.interimResults=true;
-  let done=false;
-  r.onresult=e=>{
-    if(done)return;
-    buf=[...e.results].map(x=>x[0].transcript).join(' ');
-    clearTimeout(timer);
-    timer=setTimeout(()=>{done=true;flush();r.abort()},1200);
-  };
-  r.onerror=e=>{if(['not-allowed','service-not-allowed','language-not-supported'].includes(e.error)){stop();say('میکروفون یا تشخیص صدا کار نکرد: '+e.error)}};
-  r.onend=()=>{if(rec!==r)return;flush();rec=null;if(want)setTimeout(listen,300)};
-  try{r.start()}catch(e){rec=null;stop();say('دوباره دکمه‌ی گوش دادن رو بزن')}
-}
-function ui(){$('mic').className=want?'on':'';$('mic').textContent=want?'در حال گوش دادن (برای توقف بزن)':'🎤 شروع گوش دادن'}
-function start(){
-  if(!SR)return say('این مرورگر تشخیص صدا نداره. تو Safari بازش کن.');
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
-  want=true;ui();keepAwake();listen();
-}
-function stop(){want=false;teaching=-1;buf='';clearTimeout(timer);const r=rec;rec=null;if(r)r.abort();if(lock)lock.release();lock=null;ui()}
-document.addEventListener('visibilitychange',()=>{
-  if(!want)return;
-  if(document.hidden){buf='';clearTimeout(timer);const r=rec;rec=null;if(r)r.abort()}
-  else{keepAwake();if(!rec)listen()}
-});
-function langUi(){$('lang').textContent=st.lang==='en-US'?'زبان: انگلیسی (بگو: count Ali five)':'زبان: فارسی (برای انگلیسی بزن)'}
-$('lang').onclick=()=>{stop();st.lang=st.lang==='en-US'?'fa-IR':'en-US';save();langUi();say('')};
-langUi();
-$('mic').onclick=()=>want?stop():start();
-$('undo').onclick=undo;
-$('reset').onclick=()=>{if(confirm('امتیازها صفر بشن؟')){st.scores=[0,0,0,0];st.hist=[];save();render();say('')}};
-render();
+const close=()=>$('pop').style.display='none';
+function add(v){st.scores[cur]+=v;st.hist.push([cur,v]);save();close();render();$('msg').textContent=`${st.names[cur]}: ${signed(v)}`}
+for(const sign of [1,-1])for(let k=1;k<=7;k++){const b=document.createElement('button');b.textContent=signed(sign*k);b.className=sign>0?'plus':'minus';b.onclick=()=>add(sign*k);$('grid').appendChild(b)}
+$('close').onclick=close;
+$('pop').onclick=e=>{if(e.target===$('pop'))close()};
+$('undo').onclick=()=>{const h=st.hist.pop();if(!h){$('msg').textContent='چیزی برای برگشت نیست';return}st.scores[h[0]]-=h[1];save();render();$('msg').textContent=`برگشت: ${st.names[h[0]]} ${signed(h[1])}`};
+$('reset').onclick=()=>{if(confirm('امتیازها صفر بشن؟')){st.scores=[0,0,0,0];st.hist=[];save();render();$('msg').textContent=''}};
+let lock=null;
+async function keepAwake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('click',keepAwake);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
+keepAwake();render();
 </script>
 </body>
 </html>
