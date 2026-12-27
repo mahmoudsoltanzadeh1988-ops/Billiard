@@ -27,6 +27,7 @@ button{font:inherit;border:0;border-radius:12px;padding:10px;background:#ffffff2
 <main>
   <div class="count" id="count"></div>
   <div class="players" id="players"></div>
+  <button id="lang"></button>
   <button id="mic">🎤 شروع گوش دادن</button>
   <div id="msg"></div>
   <div id="heard"></div>
@@ -40,7 +41,7 @@ try{st=JSON.parse(localStorage.getItem('billiard2'))||st}catch(e){}
 const save=()=>{try{localStorage.setItem('billiard2',JSON.stringify(st))}catch(e){}};
 const fa=v=>v.toLocaleString('fa-IR');
 const say=t=>$('msg').textContent=t;
-const norm=t=>t.replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c.,،!؟?]/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[-−](?=\d)/g,' منفی ').replace(/(\d+)/g,' $1 ').replace(/\s+/g,' ').trim();
+const norm=t=>t.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c.,،!؟?]/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[-−](?=\d)/g,' منفی ').replace(/(\d+)/g,' $1 ').replace(/\s+/g,' ').trim();
 let teaching=-1;
 
 function render(){
@@ -62,7 +63,8 @@ function beep(f){try{const o=ac.createOscillator(),g=ac.createGain();o.frequency
 function add(i,v){st.scores[i]+=v;st.hist.push([i,v]);save();render();say(`${st.names[i]}: ${v>0?'+':'−'}${fa(Math.abs(v))}`)}
 function undo(){const h=st.hist.pop();if(!h)return say('چیزی برای برگشت نیست');st.scores[h[0]]-=h[1];save();render();say('آخرین امتیاز برگشت')}
 
-const NUM={'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'چار':4,'پنج':5,'پنچ':5,'شش':6,'شیش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'پونزده':15,'شانزده':16,'شونزده':16,'هفده':17,'هجده':18,'هیجده':18,'نوزده':19,'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'شصت':60,'هفتاد':70,'هشتاد':80,'نود':90,'صد':100};
+const NUM={'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'چار':4,'پنج':5,'پنچ':5,'شش':6,'شیش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'پونزده':15,'شانزده':16,'شونزده':16,'هفده':17,'هجده':18,'هیجده':18,'نوزده':19,'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'شصت':60,'هفتاد':70,'هشتاد':80,'نود':90,'صد':100,one:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30};
+const LATIN={'علی':'ali','مجتبی':'mojtaba','رضا':'reza','حسین':'hossein'};
 function number(words){
   let v=null;
   for(let k=0;k<words.length;k++){
@@ -75,7 +77,7 @@ function dist(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i
 function findPlayer(t){
   const w=t.split(' ');let hits=[];
   for(let i=0;i<st.n;i++){
-    for(const al of [st.names[i],...st.alias[i]].map(norm).filter(Boolean)){
+    for(const al of [st.names[i],LATIN[st.names[i]]||'',...st.alias[i]].map(norm).filter(Boolean)){
       const len=al.split(' ').length;
       for(let k=0;k+len<=w.length;k++){
         const part=w.slice(k,k+len).join(' '),d=dist(part,al);
@@ -89,16 +91,16 @@ function findPlayer(t){
 }
 function command(raw){
   const t=norm(raw);
-  if(/برگرد|اشتباه|پاک کن/.test(t)){undo();return true}
+  if(/برگرد|اشتباه|پاک کن|\bundo\b/.test(t)){undo();return true}
   const h=findPlayer(t);
   if(h){
     const w=t.split(' ');w.splice(h.k,h.len);
     const v=number(w);
-    if(v!==null){add(h.i,w.some(x=>/^(منفی|منفیه|خطا|کم)$/.test(x))?-v:v);return true}
+    if(v!==null){add(h.i,w.some(x=>/^(منفی|منفیه|خطا|کم|minus|negative)$/.test(x))?-v:v);return true}
   }
   say(`نفهمیدم: «${raw}»`);return false;
 }
-const WAKE=/(^| )(بشمار|بشمر|به شمار|بشمارش)( |$)/;
+const WAKE=/(^| )(بشمار|بشمر|به شمار|بشمارش|count)( |$)/;
 let armedUntil=0;
 function handle(raw){
   const t=norm(raw);if(!t)return;
@@ -126,7 +128,7 @@ async function keepAwake(){try{lock=await navigator.wakeLock.request('screen')}c
 function flush(){clearTimeout(timer);const t=buf;buf='';if(t)handle(t)}
 function listen(){
   if(!want||document.hidden)return;
-  const r=new SR();rec=r;r.lang='fa-IR';r.continuous=true;r.interimResults=true;
+  const r=new SR();rec=r;r.lang=st.lang||'fa-IR';r.continuous=true;r.interimResults=true;
   let done=false;
   r.onresult=e=>{
     if(done)return;
@@ -134,7 +136,7 @@ function listen(){
     clearTimeout(timer);
     timer=setTimeout(()=>{done=true;flush();r.abort()},1200);
   };
-  r.onerror=e=>{if(['not-allowed','service-not-allowed','language-not-supported'].includes(e.error)){stop();say('میکروفون یا تشخیص فارسی کار نکرد: '+e.error)}};
+  r.onerror=e=>{if(['not-allowed','service-not-allowed','language-not-supported'].includes(e.error)){stop();say('میکروفون یا تشخیص صدا کار نکرد: '+e.error)}};
   r.onend=()=>{if(rec!==r)return;flush();rec=null;if(want)setTimeout(listen,300)};
   try{r.start()}catch(e){rec=null;stop();say('دوباره دکمه‌ی گوش دادن رو بزن')}
 }
@@ -150,6 +152,9 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){buf='';clearTimeout(timer);const r=rec;rec=null;if(r)r.abort()}
   else{keepAwake();if(!rec)listen()}
 });
+function langUi(){$('lang').textContent=st.lang==='en-US'?'زبان: انگلیسی (بگو: count Ali five)':'زبان: فارسی (برای انگلیسی بزن)'}
+$('lang').onclick=()=>{stop();st.lang=st.lang==='en-US'?'fa-IR':'en-US';save();langUi();say('')};
+langUi();
 $('mic').onclick=()=>want?stop():start();
 $('undo').onclick=undo;
 $('reset').onclick=()=>{if(confirm('امتیازها صفر بشن؟')){st.scores=[0,0,0,0];st.hist=[];save();render();say('')}};
