@@ -6,13 +6,23 @@
 <title>امتیاز بیلیارد</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{background:#0f3d2e;color:#fff;font-family:Tahoma,system-ui,sans-serif;display:flex;justify-content:center}
-main{width:100%;max-width:420px;padding:12px;display:flex;flex-direction:column;gap:10px}
+body{min-height:100vh;background:#0b2a1e;color:#fff;font-family:Tahoma,system-ui,sans-serif;display:flex;justify-content:center}
+#table{position:fixed;inset:0;z-index:-1;border:14px solid #5a3217;box-shadow:inset 0 0 0 5px #146b45,inset 0 0 60px #000c;background:radial-gradient(circle at 50% 40%,#1d8a58,#0c4a30 80%)}
+#table i{position:absolute;width:30px;height:30px;border-radius:50%;background:#050505;box-shadow:0 0 0 3px #b8934a}
+#table b{position:absolute;width:20px;height:20px;border-radius:50%;box-shadow:inset -4px -5px 7px #0008,2px 3px 5px #0007}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs .sel{background:#e8c66a;color:#222;font-weight:bold}
+.view{display:none;flex-direction:column;gap:10px}
+.view.on{display:flex}
+.item{background:#0006;border-radius:12px;padding:10px;line-height:24px;text-align:right;width:100%}
+.item small{display:block;opacity:.75}
+footer{text-align:center;font-size:12px;opacity:.85;padding:14px 0 6px;margin-top:auto;line-height:20px}
+main{min-height:100vh;width:100%;max-width:420px;padding:34px 30px 26px;display:flex;flex-direction:column;gap:10px}
 button{font:inherit;border:0;border-radius:12px;padding:10px;background:#ffffff26;color:#fff;touch-action:manipulation}
 .count{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .count .sel{background:#fff;color:#0f3d2e;font-weight:bold}
 .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.p{background:#17533f;border-radius:16px;padding:10px;text-align:center;cursor:pointer}
+.p{background:#0007;border-radius:16px;padding:10px;text-align:center;cursor:pointer}
 input{width:100%;background:none;border:0;border-bottom:1px solid #fff6;color:#fff;font:inherit;font-size:18px;text-align:center}
 .s{font-size:64px;font-weight:bold;margin:12px 0;direction:ltr}
 .hint{font-size:13px;opacity:.7}
@@ -28,11 +38,21 @@ input{width:100%;background:none;border:0;border-bottom:1px solid #fff6;color:#f
 </style>
 </head>
 <body>
+<div id="table" aria-hidden="true">
+<i style="top:0;left:0"></i><i style="top:0;right:0"></i><i style="top:50%;left:-6px"></i><i style="top:50%;right:-6px"></i><i style="bottom:0;left:0"></i><i style="bottom:0;right:0"></i>
+<b style="bottom:14%;left:18%;background:#c62828"></b><b style="bottom:11%;left:26%;background:#f4f1e8"></b><b style="bottom:17%;right:20%;background:#111"></b><b style="bottom:9%;right:30%;background:#e8b923"></b>
+</div>
 <main>
+  <div class="tabs"><button data-v="game" class="sel">بازی</button><button data-v="log">ثبت امتیازها</button><button data-v="games">تاریخچه</button></div>
+  <section class="view on" id="v-game">
   <div class="count" id="count"></div>
   <div class="players" id="players"></div>
   <div id="msg"></div>
   <div class="row"><button id="undo">برگرد</button><button id="reset">بازی جدید</button></div>
+  </section>
+  <section class="view" id="v-log"></section>
+  <section class="view" id="v-games"></section>
+  <footer>شرکت فناوری و نانو تکنولوژی<br>سلطان زاده</footer>
 </main>
 <div id="pop"><div id="box"><div id="pname"></div><div id="grid"></div><button id="close">بستن</button></div></div>
 <script>
@@ -58,12 +78,38 @@ function render(){
   }
 }
 const close=()=>$('pop').style.display='none';
-function add(v){st.scores[cur]+=v;st.hist.push([cur,v]);save();close();render();$('msg').textContent=`${st.names[cur]}: ${signed(v)}`}
-for(const sign of [1,-1])for(let k=1;k<=7;k++){const b=document.createElement('button');b.textContent=signed(sign*k);b.className=sign>0?'plus':'minus';b.onclick=()=>add(sign*k);$('grid').appendChild(b)}
+function add(v){st.scores[cur]+=v;st.hist.push([cur,v,Date.now()]);save();close();render();$('msg').textContent=`${st.names[cur]}: ${signed(v)}`}
+for(const v of [1,2,3,4,5,6,7,-4,-5,-6,-7]){const b=document.createElement('button');b.textContent=signed(v);b.className=v>0?'plus':'minus';b.onclick=()=>add(v);$('grid').appendChild(b)}
 $('close').onclick=close;
 $('pop').onclick=e=>{if(e.target===$('pop'))close()};
 $('undo').onclick=()=>{const h=st.hist.pop();if(!h){$('msg').textContent='چیزی برای برگشت نیست';return}st.scores[h[0]]-=h[1];save();render();$('msg').textContent=`برگشت: ${st.names[h[0]]} ${signed(h[1])}`};
-$('reset').onclick=()=>{if(confirm('امتیازها صفر بشن؟')){st.scores=[0,0,0,0];st.hist=[];save();render();$('msg').textContent=''}};
+$('reset').onclick=()=>{if(confirm('بازی تو تاریخچه ذخیره و امتیازها صفر بشن؟')){if(st.hist.length||st.scores.some(x=>x))(st.games=st.games||[]).unshift({end:Date.now(),names:st.names.slice(0,st.n),scores:st.scores.slice(0,st.n),log:st.hist});st.scores=[0,0,0,0];st.hist=[];save();render();$('msg').textContent=''}};
+const when=t=>t?new Date(t).toLocaleString('fa-IR-u-ca-persian',{timeZone:'Asia/Tehran',year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'بدون زمان';
+function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.appendChild(e);return e}
+function rows(box,names,log){
+  if(!log.length)return el('div','هنوز امتیازی ثبت نشده',box,'item');
+  const sum=[0,0,0,0];
+  const list=log.map(([i,v,t],k)=>({i,v,t,k,total:sum[i]+=v}));
+  list.reverse().forEach(x=>{const d=el('div',`${fa(x.k+1)}. ${names[x.i]}: ${signed(x.v)}  ←  جمع: ${fa(x.total)}`,box,'item');el('small',when(x.t),d)});
+}
+function showLog(){const b=$('v-log');b.textContent='';rows(b,st.names,st.hist)}
+const summary=g=>g.names.map((n,i)=>`${n}: ${fa(g.scores[i])}`).join('  |  ');
+function showGames(){
+  const b=$('v-games');b.textContent='';
+  if(!(st.games||[]).length)return el('div','هنوز بازی‌ای ذخیره نشده. با «بازی جدید» بازی فعلی ذخیره می‌شه.',b,'item');
+  st.games.forEach(g=>{const d=el('button',summary(g),b,'item');el('small',when(g.end)+' — برای ریز امتیازها بزن',d);d.onclick=()=>showGame(g)});
+}
+function showGame(g){
+  const b=$('v-games');b.textContent='';
+  el('button','→ برگشت به تاریخچه',b).onclick=showGames;
+  el('small',when(g.end),el('div',summary(g),b,'item'));
+  rows(b,g.names,g.log);
+}
+document.querySelectorAll('.tabs button').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('sel',x===t));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t.dataset.v));
+  if(t.dataset.v==='log')showLog();if(t.dataset.v==='games')showGames();
+});
 let lock=null;
 async function keepAwake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('click',keepAwake);
